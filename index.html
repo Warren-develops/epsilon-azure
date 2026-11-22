@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Epsilon Azure — BMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" href="https://epsilon-azure.vercel.app/icon.png">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        :root{--blue:#2563eb;--blue-light:#3b82f6;--blue-dark:#1d4ed8;--blue-deeper:#1e40af;}
+        *{font-family:'Inter',sans-serif;box-sizing:border-box;}
+        body{background:#f0f4ff;color:#1e293b;margin:0;}
+        .bg-mesh{position:fixed;inset:0;z-index:-1;background-image:radial-gradient(at 0% 0%,rgba(37,99,235,.12) 0,transparent 50%),radial-gradient(at 100% 100%,rgba(59,130,246,.1) 0,transparent 50%),radial-gradient(at 50% 0%,rgba(96,165,250,.08) 0,transparent 50%);}
+        .glass{background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border:1px solid rgba(37,99,235,.12);box-shadow:0 4px 6px -1px rgba(0,0,0,.04),0 2px 4px -1px rgba(0,0,0,.02);}
+        .sidebar{position:fixed;left:0;top:0;height:100vh;width:260px;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-right:1px solid rgba(37,99,235,.15);transition:transform .3s ease;z-index:100;overflow-y:auto;}
+        /* Calculator Styles */
+.calc-card { transition: all .2s; cursor: pointer; }
+.calc-card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px -5px rgba(37,99,235,.15); }
+.calc-display { background: #0f172a; color: #60a5fa; font-family: 'Courier New', Courier, monospace; padding: 1rem; border-radius: .5rem; text-align: right; font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem; min-height: 50px; }
+.calc-input { width: 100%; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: .375rem; padding: .5rem .75rem; font-size: .875rem; }
+.calc-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,.15); }
+        .sidebar.closed{transform:translateX(-100%);}
+        .main-content{margin-left:260px;transition:margin-left .3s ease;padding:1.5rem 2rem;}
+        .main-content.expanded{margin-left:0;}
+        .menu-toggle{position:fixed;top:1rem;left:1rem;z-index:101;background:var(--blue);border:none;padding:.65rem;border-radius:.5rem;cursor:pointer;color:#fff;box-shadow:0 4px 6px rgba(37,99,235,.3);transition:all .2s;}
+        .menu-toggle:hover{background:var(--blue-dark);}
+        .sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,.15);z-index:99;display:none;}
+        .sidebar-overlay.active{display:block;}
+        .input-field{width:100%;border-radius:.5rem;padding:.65rem .9rem;background:#f8fafc;border:1px solid #cbd5e1;transition:all .2s;font-size:.875rem;}
+        .input-field:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px rgba(37,99,235,.15);}
+        .page{display:none;}.page.active{display:flex;}
+        #authPage{position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;}
+        #dashboardPage{display:none;}#dashboardPage.active{display:block;}
+        .nav-btn.active{background:#eff6ff;color:var(--blue);font-weight:600;}
+        .nav-btn.active i{color:var(--blue);}
+        .data-card{transition:all .2s;}.data-card:hover{transform:translateY(-2px);box-shadow:0 8px 25px -5px rgba(37,99,235,.12);}
+        .stat-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+        .section{display:none;}.section.active{display:block;}
+        .badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:9999px;font-size:.7rem;font-weight:600;letter-spacing:.02em;}
+        .badge-active{background:#dbeafe;color:#1d4ed8;}.badge-pending{background:#fef3c7;color:#92400e;}.badge-completed{background:#d1fae5;color:#065f46;}.badge-inactive{background:#fee2e2;color:#991b1b;}.badge-discontinued{background:#e2e8f0;color:#475569;}
+        .field-label{font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;}
+        .field-value{font-size:.875rem;color:#1e293b;font-weight:500;}
+        ::-webkit-scrollbar{width:6px;}::-webkit-scrollbar-track{background:#f1f5f9;border-radius:4px;}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px;}::-webkit-scrollbar-thumb:hover{background:#94a3b8;}
+        @media(max-width:768px){.sidebar{transform:translateX(-100%);}.sidebar.open{transform:translateX(0);}.main-content{margin-left:0;padding:1rem;}}
+        .toast{position:fixed;top:1.5rem;right:1.5rem;z-index:300;padding:.75rem 1.25rem;border-radius:.75rem;font-size:.875rem;font-weight:500;box-shadow:0 10px 25px rgba(0,0,0,.12);transform:translateX(120%);transition:transform .3s ease;}
+        .toast.show{transform:translateX(0);}.toast-success{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;}.toast-error{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:250;display:flex;align-items:center;justify-content:center;}
+        .modal-box{background:#fff;border-radius:1rem;padding:2rem;max-width:600px;width:90%;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.15);}
+    </style>
+</head>
+<body class="min-h-screen">
+<div class="bg-mesh"></div>
+<div id="toastEl" class="toast toast-success"></div>
+
+<button id="menuToggle" class="menu-toggle hidden"><i data-lucide="menu" class="w-5 h-5"></i></button>
+<div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="sidebar closed">
+    <div class="p-6">
+        <div class="flex items-center justify-between mb-8">
+            <h2 class="text-xl font-bold text-slate-800">EPSILON<span style="color:var(--blue)"> AZURE</span></h2>
+            <button id="closeSidebar" class="md:hidden text-slate-400 hover:text-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <nav class="space-y-1">
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="dashboard"><i data-lucide="layout-dashboard" class="w-[18px] h-[18px]"></i><span>Dashboard</span></button>
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="products"><i data-lucide="package" class="w-[18px] h-[18px]"></i><span>Products</span></button>
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="expenses"><i data-lucide="receipt" class="w-[18px] h-[18px]"></i><span>Expenses</span></button>
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="services"><i data-lucide="wrench" class="w-[18px] h-[18px]"></i><span>Services</span></button>
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="employees"><i data-lucide="users" class="w-[18px] h-[18px]"></i><span>Employees</span></button>
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="assets"><i data-lucide="monitor" class="w-[18px] h-[18px]"></i><span>Assets</span></button>
+            <button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="charts"><i data-lucide="bar-chart-3" class="w-[18px] h-[18px]"></i><span>Analytics</span></button>
+            <!-- Add these right above the Analytics button -->
+<button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="warehouse"><i data-lucide="warehouse" class="w-[18px] h-[18px]"></i><span>Warehouse</span></button>
+<button class="nav-btn w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition text-left text-slate-600 text-sm" data-page="calculators"><i data-lucide="calculator" class="w-[18px] h-[18px]"></i><span>Calculators</span></button>
+        </nav>
+        <div class="mt-6 pt-4 border-t border-slate-200">
+            <button id="logoutBtn" class="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-red-50 hover:text-red-600 transition text-left text-slate-600 text-sm"><i data-lucide="log-out" class="w-[18px] h-[18px]"></i><span>Logout</span></button>
+        </div>
+    </div>
+</aside>
+
+<!-- Auth Page -->
+<div id="authPage" class="page active px-6">
+    <div class="max-w-md w-full">
+        <div class="glass p-8 rounded-2xl">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background:linear-gradient(135deg,var(--blue),var(--blue-light))"><i data-lucide="cloud" class="w-8 h-8 text-white"></i></div>
+                <h1 class="text-2xl font-bold text-slate-800 mb-1">EPSILON<span style="color:var(--blue)"> AZURE</span></h1>
+                <p class="text-slate-400 text-sm">Business Management System</p>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <h2 class="text-lg font-bold text-slate-800 mb-2">Sign In</h2>
+                <input id="loginEmail" type="email" placeholder="Email Address" class="input-field" required>
+                <input id="loginPassword" type="password" placeholder="Password" class="input-field" required>
+                <button type="submit" class="w-full text-white font-medium py-2.5 rounded-lg transition shadow-md" style="background:var(--blue)">Sign In</button>
+                <p class="text-center text-sm text-slate-400 mt-2">No account? <a href="#" id="showSignup" class="font-semibold hover:underline" style="color:var(--blue)">Sign Up</a></p>
+                <p id="loginError" class="text-red-500 text-sm text-center hidden"></p>
+            </form>
+            <form id="signupForm" class="space-y-4 hidden">
+                <h2 class="text-lg font-bold text-slate-800 mb-2">Sign Up</h2>
+                <input id="signupEmail" type="email" placeholder="Email Address" class="input-field" required>
+                <input id="signupPassword" type="password" placeholder="Create Password (min 6 chars)" class="input-field" required>
+                <button type="submit" class="w-full text-white font-medium py-2.5 rounded-lg transition shadow-md" style="background:var(--blue)">Create Account</button>
+                <p class="text-center text-sm text-slate-400 mt-2">Have an account? <a href="#" id="showLogin" class="font-semibold hover:underline" style="color:var(--blue)">Sign In</a></p>
+                <p id="signupError" class="text-red-500 text-sm text-center hidden"></p>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Main App -->
+<div id="dashboardPage" class="page">
+    <div id="mainContent" class="main-content expanded">
+
+        <header class="flex justify-between items-center mb-6">
+            <div><h1 class="text-2xl font-bold text-slate-800">Welcome, <span id="userNameDisplay" style="color:var(--blue)">User</span></h1><p class="text-slate-400 text-sm">Epsilon Azure Business Dashboard</p></div>
+            <div id="userAvatar" class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg border-2 border-white shadow-sm" style="background:#dbeafe;color:var(--blue)"></div>
+        </header>
+
+        <!-- DASHBOARD -->
+        <div id="dashboardSection" class="section active">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+                <div class="glass p-4 rounded-xl data-card"><div class="flex items-center gap-3 mb-2"><div class="stat-icon" style="background:#dbeafe"><i data-lucide="package" class="w-5 h-5" style="color:var(--blue)"></i></div></div><p class="text-xs text-slate-400 font-medium">Products</p><h3 id="statProducts" class="text-2xl font-bold text-slate-800">0</h3></div>
+                <div class="glass p-4 rounded-xl data-card"><div class="flex items-center gap-3 mb-2"><div class="stat-icon" style="background:#fef3c7"><i data-lucide="receipt" class="w-5 h-5 text-amber-600"></i></div></div><p class="text-xs text-slate-400 font-medium">Expenses</p><h3 id="statExpenses" class="text-2xl font-bold text-slate-800">$0</h3></div>
+                <div class="glass p-4 rounded-xl data-card"><div class="flex items-center gap-3 mb-2"><div class="stat-icon" style="background:#d1fae5"><i data-lucide="wrench" class="w-5 h-5 text-emerald-600"></i></div></div><p class="text-xs text-slate-400 font-medium">Services</p><h3 id="statServices" class="text-2xl font-bold text-slate-800">0</h3></div>
+                <div class="glass p-4 rounded-xl data-card"><div class="flex items-center gap-3 mb-2"><div class="stat-icon" style="background:#ede9fe"><i data-lucide="users" class="w-5 h-5 text-violet-600"></i></div></div><p class="text-xs text-slate-400 font-medium">Employees</p><h3 id="statEmployees" class="text-2xl font-bold text-slate-800">0</h3></div>
+                <div class="glass p-4 rounded-xl data-card"><div class="flex items-center gap-3 mb-2"><div class="stat-icon" style="background:#fce7f3"><i data-lucide="monitor" class="w-5 h-5 text-pink-600"></i></div></div><p class="text-xs text-slate-400 font-medium">Assets</p><h3 id="statAssets" class="text-2xl font-bold text-slate-800">0</h3></div>
+                <div class="glass p-4 rounded-xl data-card"><div class="flex items-center gap-3 mb-2"><div class="stat-icon" style="background:#e0f2fe"><i data-lucide="trending-up" class="w-5 h-5 text-cyan-600"></i></div></div><p class="text-xs text-slate-400 font-medium">Revenue</p><h3 id="statRevenue" class="text-2xl font-bold text-slate-800">$0</h3></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-800 mb-3">Expense Breakdown</h3><canvas id="dashExpChart" height="220"></canvas></div>
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-800 mb-3">Product Categories</h3><canvas id="dashProdChart" height="220"></canvas></div>
+            </div>
+        </div>
+<!-- WAREHOUSE & SUPPLY CHAIN -->
+<div id="warehouseSection" class="section">
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold text-slate-800">Warehouse & Supply Chain</h2>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Warehouses Subsection -->
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-md font-semibold text-slate-700">Locations</h3>
+                <button onclick="showAddModal('warehouses')" class="flex items-center gap-2 px-3 py-1.5 text-white text-xs font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-3 h-3"></i>Add</button>
+            </div>
+            <div id="warehousesGrid" class="grid grid-cols-1 gap-4"></div>
+        </div>
+        <!-- Shipments Subsection -->
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-md font-semibold text-slate-700">Shipments</h3>
+                <button onclick="showAddModal('shipments')" class="flex items-center gap-2 px-3 py-1.5 text-white text-xs font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-3 h-3"></i>Add</button>
+            </div>
+            <div id="shipmentsGrid" class="grid grid-cols-1 gap-4"></div>
+        </div>
+    </div>
+</div>
+
+<!-- BUSINESS CALCULATORS -->
+<div id="calculatorsSection" class="section">
+    <h2 class="text-xl font-bold text-slate-800 mb-4">Business Calculators</h2>
+    <div id="calcGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+</div>
+        <!-- PRODUCTS -->
+        <div id="productsSection" class="section">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Products</h2>
+                <button onclick="showAddModal('products')" class="flex items-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-4 h-4"></i>Add Product</button>
+            </div>
+            <div id="productsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- EXPENSES -->
+        <div id="expensesSection" class="section">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Expenses</h2>
+                <button onclick="showAddModal('expenses')" class="flex items-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-4 h-4"></i>Add Expense</button>
+            </div>
+            <div id="expensesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- SERVICES -->
+        <div id="servicesSection" class="section">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Services</h2>
+                <button onclick="showAddModal('services')" class="flex items-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-4 h-4"></i>Add Service</button>
+            </div>
+            <div id="servicesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- EMPLOYEES -->
+        <div id="employeesSection" class="section">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Employees</h2>
+                <button onclick="showAddModal('employees')" class="flex items-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-4 h-4"></i>Add Employee</button>
+            </div>
+            <div id="employeesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- ASSETS -->
+        <div id="assetsSection" class="section">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Assets</h2>
+                <button onclick="showAddModal('assets')" class="flex items-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg shadow-sm" style="background:var(--blue)"><i data-lucide="plus" class="w-4 h-4"></i>Add Asset</button>
+            </div>
+            <div id="assetsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- CHARTS -->
+        <div id="chartsSection" class="section">
+            <h2 class="text-xl font-bold text-slate-800 mb-4">Analytics Overview</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-700 mb-3">Product Stock Distribution</h3><canvas id="chartProdStock" height="260"></canvas></div>
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-700 mb-3">Monthly Expenses</h3><canvas id="chartMonthlyExp" height="260"></canvas></div>
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-700 mb-3">Service Revenue by Client</h3><canvas id="chartSvcRevenue" height="260"></canvas></div>
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-700 mb-3">Employee Department Distribution</h3><canvas id="chartEmpDept" height="260"></canvas></div>
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-700 mb-3">Asset Value by Type</h3><canvas id="chartAssetVal" height="260"></canvas></div>
+                <div class="glass p-5 rounded-xl"><h3 class="text-sm font-bold text-slate-700 mb-3">Expense vs Revenue</h3><canvas id="chartExpRev" height="260"></canvas></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal for Add/Edit -->
+<div id="modalOverlay" class="modal-overlay" style="display:none">
+    <div class="modal-box">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="modalTitle" class="text-lg font-bold text-slate-800">Add Item</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="modalForm" class="space-y-3"></form>
+    </div>
+</div>
+
+<script>
+ /* ═══════════════════════════════════════════
+   EPSILON AZURE — Complete JS Engine
+   ═══════════════════════════════════════════ */
+
+// ── Supabase Init ──
+const { createClient } = supabase;
+const supabaseClient = createClient(
+    'https://gfsqzkyviivhvyqadpeg.supabase.co',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdmc3F6a3l2aWl2aHZ5cWFkcGVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0NDI0NDQsImV4cCI6MjA4NjAxODQ0NH0.MwC6dMZKFZMyklCJKqr4DPek8dxR-EswBZSd1L_AkMA',
+    { auth: { persistSession: true, storageKey: 'epsilon-azure-auth' } }
+);
+
+// ── Global State ──
+let currentUser = null;
+let currentEditType = null;
+let currentEditId = null;
+let chartInstances = {};
+const dataCache = {
+    products: [],
+    expenses: [],
+    services: [],
+    employees: [],
+    assets: []
+};
+
+// ── Schemas ──
+const schemas = {
+  // Add these inside your schemas object
+warehouses: {
+    table: 'warehouses', label: 'Warehouse', icon: 'warehouse',
+    fields: [
+        { key: 'name', label: 'Warehouse Name', type: 'text', required: true },
+        { key: 'address', label: 'Address', type: 'text' },
+        { key: 'manager', label: 'Manager', type: 'text' },
+        { key: 'capacity', label: 'Capacity (SqFt)', type: 'number', step: '1' },
+        { key: 'current_utilization', label: 'Current Utilization (SqFt)', type: 'number', step: '1' },
+        { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Full', 'Closed', 'Under Maintenance'], required: true }
+    ],
+    cardTitle: r => r.name || 'Unnamed',
+    cardBadge: r => r.status || 'Active',
+    cardFields: r => [
+        ['Address', r.address], ['Manager', r.manager],
+        ['Capacity', r.capacity ? r.capacity + ' SqFt' : null],
+        ['Utilization', r.current_utilization ? r.current_utilization + ' SqFt' : null],
+        ['Usage %', r.capacity && r.current_utilization ? ((r.current_utilization / r.capacity) * 100).toFixed(1) + '%' : null]
+    ]
+},
+shipments: {
+    table: 'shipments', label: 'Shipment', icon: 'truck',
+    fields: [
+        { key: 'tracking_number', label: 'Tracking #', type: 'text', required: true },
+        { key: 'origin', label: 'Origin', type: 'text', required: true },
+        { key: 'destination', label: 'Destination', type: 'text', required: true },
+        { key: 'carrier', label: 'Carrier', type: 'text' },
+        { key: 'estimated_arrival', label: 'ETA', type: 'date' },
+        { key: 'contents', label: 'Contents', type: 'textarea' },
+        { key: 'status', label: 'Status', type: 'select', options: ['Processing', 'In Transit', 'Delivered', 'Delayed', 'Customs Hold'], required: true }
+    ],
+    cardTitle: r => r.tracking_number || 'No Tracking',
+    cardBadge: r => r.status || 'Processing',
+    cardFields: r => [
+        ['Origin', r.origin], ['Destination', r.destination],
+        ['Carrier', r.carrier], ['ETA', r.estimated_arrival], ['Contents', r.contents]
+    ]
+},
+    products: {
+        table: 'products', label: 'Product', icon: 'package',
+        fields: [
+            { key: 'name', label: 'Product Name', type: 'text', required: true },
+            { key: 'type', label: 'Type', type: 'select', options: ['Electronics','Food & Beverage','Clothing','Furniture','Software','Hardware','Other'], required: true },
+            { key: 'category', label: 'Category', type: 'text', placeholder: 'e.g. Laptop, Beverage' },
+            { key: 'sku', label: 'SKU', type: 'text', placeholder: 'Stock Keeping Unit' },
+            { key: 'description', label: 'Description', type: 'textarea' },
+            { key: 'buying_price', label: 'Buying Price ($)', type: 'number', step: '0.01' },
+            { key: 'selling_price', label: 'Selling Price ($)', type: 'number', step: '0.01' },
+            { key: 'stock_quantity', label: 'Stock Quantity', type: 'number', step: '1' },
+            { key: 'min_stock', label: 'Min Stock Alert', type: 'number', step: '1', placeholder: 'Reorder level' },
+            { key: 'expiry_date', label: 'Expiry Date', type: 'date' },
+            { key: 'supplier', label: 'Supplier', type: 'text' },
+            { key: 'status', label: 'Status', type: 'select', options: ['Active','Discontinued','Out of Stock'], required: true }
+        ],
+        cardTitle: r => r.name || 'Unnamed',
+        cardBadge: r => r.status || 'Active',
+        cardFields: r => [
+            ['Type', r.type], ['Category', r.category],
+            ['SKU', r.sku],
+            ['Buying Price', r.buying_price != null ? '$' + Number(r.buying_price).toFixed(2) : null],
+            ['Selling Price', r.selling_price != null ? '$' + Number(r.selling_price).toFixed(2) : null],
+            ['Stock', r.stock_quantity != null ? String(r.stock_quantity) : null],
+            ['Min Stock', r.min_stock != null ? String(r.min_stock) : null],
+            ['Expiry', r.expiry_date], ['Supplier', r.supplier]
+        ]
+    },
+    expenses: {
+        table: 'expenses', label: 'Expense', icon: 'receipt',
+        fields: [
+            { key: 'title', label: 'Title', type: 'text', required: true },
+            { key: 'category', label: 'Category', type: 'select', options: ['Rent','Utilities','Salaries','Marketing','Office Supplies','Travel','Insurance','Maintenance','Software','Other'], required: true },
+            { key: 'amount', label: 'Amount ($)', type: 'number', step: '0.01', required: true },
+            { key: 'date', label: 'Date', type: 'date', required: true },
+            { key: 'payment_method', label: 'Payment Method', type: 'select', options: ['Cash','Credit Card','Bank Transfer','Check','Digital Wallet'] },
+            { key: 'vendor', label: 'Vendor/Payee', type: 'text' },
+            { key: 'description', label: 'Description', type: 'textarea' },
+            { key: 'recurring', label: 'Recurring', type: 'select', options: ['No','Monthly','Quarterly','Yearly'] },
+            { key: 'status', label: 'Status', type: 'select', options: ['Paid','Pending','Overdue'], required: true }
+        ],
+        cardTitle: r => r.title || 'Untitled',
+        cardBadge: r => r.status || 'Pending',
+        cardFields: r => [
+            ['Category', r.category],
+            ['Amount', r.amount != null ? '$' + Number(r.amount).toFixed(2) : null],
+            ['Date', r.date], ['Payment', r.payment_method],
+            ['Vendor', r.vendor], ['Recurring', r.recurring]
+        ]
+    },
+    services: {
+        table: 'services', label: 'Service', icon: 'wrench',
+        fields: [
+            { key: 'name', label: 'Service Name', type: 'text', required: true },
+            { key: 'type', label: 'Type', type: 'select', options: ['Consulting','Maintenance','Support','Development','Design','Training','Other'], required: true },
+            { key: 'category', label: 'Category', type: 'text' },
+            { key: 'client_name', label: 'Client Name', type: 'text', required: true },
+            { key: 'rate', label: 'Rate ($)', type: 'number', step: '0.01' },
+            { key: 'duration', label: 'Duration', type: 'text', placeholder: 'e.g. 3 months' },
+            { key: 'revenue', label: 'Revenue ($)', type: 'number', step: '0.01' },
+            { key: 'start_date', label: 'Start Date', type: 'date' },
+            { key: 'end_date', label: 'End Date', type: 'date' },
+            { key: 'description', label: 'Description', type: 'textarea' },
+            { key: 'status', label: 'Status', type: 'select', options: ['Active','Completed','Cancelled','On Hold'], required: true }
+        ],
+        cardTitle: r => r.name || 'Unnamed',
+        cardBadge: r => r.status || 'Active',
+        cardFields: r => [
+            ['Type', r.type], ['Category', r.category], ['Client', r.client_name],
+            ['Rate', r.rate != null ? '$' + Number(r.rate).toFixed(2) : null],
+            ['Duration', r.duration],
+            ['Revenue', r.revenue != null ? '$' + Number(r.revenue).toFixed(2) : null],
+            ['Start', r.start_date], ['End', r.end_date]
+        ]
+    },
+    employees: {
+        table: 'employees', label: 'Employee', icon: 'users',
+        fields: [
+            { key: 'name', label: 'Full Name', type: 'text', required: true },
+            { key: 'email', label: 'Email', type: 'email', required: true },
+            { key: 'phone', label: 'Phone', type: 'text' },
+            { key: 'department', label: 'Department', type: 'select', options: ['Engineering','Marketing','Sales','HR','Finance','Operations','Design','Support','Legal','Other'], required: true },
+            { key: 'position', label: 'Position', type: 'text', required: true },
+            { key: 'salary', label: 'Salary ($)', type: 'number', step: '0.01' },
+            { key: 'hire_date', label: 'Hire Date', type: 'date' },
+            { key: 'address', label: 'Address', type: 'text' },
+            { key: 'status', label: 'Status', type: 'select', options: ['Active','On Leave','Terminated','Probation'], required: true }
+        ],
+        cardTitle: r => r.name || 'Unnamed',
+        cardBadge: r => r.status || 'Active',
+        cardFields: r => [
+            ['Email', r.email], ['Phone', r.phone], ['Department', r.department],
+            ['Position', r.position],
+            ['Salary', r.salary != null ? '$' + Number(r.salary).toFixed(2) : null],
+            ['Hire Date', r.hire_date], ['Address', r.address]
+        ]
+    },
+    assets: {
+        table: 'assets', label: 'Asset', icon: 'monitor',
+        fields: [
+            { key: 'name', label: 'Asset Name', type: 'text', required: true },
+            { key: 'type', label: 'Type', type: 'select', options: ['Hardware','Software','Vehicle','Furniture','Equipment','Real Estate','Other'], required: true },
+            { key: 'category', label: 'Category', type: 'text' },
+            { key: 'serial_number', label: 'Serial Number', type: 'text' },
+            { key: 'purchase_date', label: 'Purchase Date', type: 'date' },
+            { key: 'purchase_price', label: 'Purchase Price ($)', type: 'number', step: '0.01' },
+            { key: 'current_value', label: 'Current Value ($)', type: 'number', step: '0.01' },
+            { key: 'location', label: 'Location', type: 'text' },
+            { key: 'assigned_to', label: 'Assigned To', type: 'text' },
+            { key: 'condition', label: 'Condition', type: 'select', options: ['New','Good','Fair','Poor'] },
+            { key: 'warranty_expiry', label: 'Warranty Expiry', type: 'date' },
+            { key: 'status', label: 'Status', type: 'select', options: ['In Use','In Storage','Disposed','Under Maintenance'], required: true }
+        ],
+        cardTitle: r => r.name || 'Unnamed',
+        cardBadge: r => r.status || 'In Use',
+        cardFields: r => [
+            ['Type', r.type], ['Category', r.category], ['Serial #', r.serial_number],
+            ['Purchase Date', r.purchase_date],
+            ['Purchase Price', r.purchase_price != null ? '$' + Number(r.purchase_price).toFixed(2) : null],
+            ['Current Value', r.current_value != null ? '$' + Number(r.current_value).toFixed(2) : null],
+            ['Location', r.location], ['Assigned To', r.assigned_to],
+            ['Condition', r.condition], ['Warranty Exp.', r.warranty_expiry]
+        ]
+    }
+    
+};
+// ═══════════════════════════════════════════
+// ADVANCED CALCULATORS ENGINE
+// ═══════════════════════════════════════════
+const calculators = [
+    { id: 'profit_margin', name: 'Profit Margin', icon: 'percent', inputs: [{id:'rev', label:'Revenue ($)'}, {id:'cost', label:'Cost ($)'}], calc: (v) => { const p = v.rev - v.cost; return v.rev ? `Margin: ${((p/v.rev)*100).toFixed(2)}% | Profit: $${p.toFixed(2)}` : 'Err'; }},
+    { id: 'markup', name: 'Markup Calculator', icon: 'tag', inputs: [{id:'cost', label:'Cost ($)'}, {id:'rev', label:'Selling Price ($)'}], calc: (v) => v.cost ? `Markup: ${(((v.rev-v.cost)/v.cost)*100).toFixed(2)}%` : 'Err' },
+    { id: 'roi', name: 'ROI Calculator', icon: 'trending-up', inputs: [{id:'gain', label:'Net Gain ($)'}, {id:'cost', label:'Cost of Investment ($)'}], calc: (v) => v.cost ? `ROI: ${((v.gain/v.cost)*100).toFixed(2)}%` : 'Err' },
+    { id: 'breakeven', name: 'Break-Even Point', icon: 'scale', inputs: [{id:'fc', label:'Fixed Costs ($)'}, {id:'price', label:'Price per Unit ($)'}, {id:'vc', label:'Variable Cost per Unit ($)'}], calc: (v) => (v.price - v_vc) > 0 ? `Units to sell: ${Math.ceil(v.fc / (v.price - v.vc))}` : 'Err' },
+    { id: 'cash_runway', name: 'Cash Runway', icon: 'clock', inputs: [{id:'cash', label:'Current Cash ($)'}, {id:'burn', label:'Monthly Burn Rate ($)'}], calc: (v) => v.burn ? `Months left: ${(v.cash / v.burn).toFixed(1)}` : 'Err' },
+    { id: 'compound', name: 'Compound Interest', icon: 'layers', inputs: [{id:'p', label:'Principal ($)'}, {id:'r', label:'Annual Rate (%)'}, {id:'n', label:'Times Compounded/Yr'}, {id:'t', label:'Years'}], calc: (v) => `Total: $${(v.p * Math.pow(1 + (v.r/100)/v.n, v.n * v.t)).toFixed(2)}` },
+    { id: 'loan', name: 'Loan Payment', icon: 'landmark', inputs: [{id:'p', label:'Loan Amount ($)'}, {id:'r', label:'Annual Rate (%)'}, {id:'n', label:'Total Payments (Months)'}], calc: (v) => { const ri = (v.r/100)/12; return ri ? `Monthly: $${(v.p * (ri * Math.pow(1+ri, v.n)) / (Math.pow(1+ri, v.n) - 1)).toFixed(2)}` : 'Err'; }},
+    { id: 'cac', name: 'CAC', icon: 'user-plus', inputs: [{id:'mc', label:'Marketing Cost ($)'}, {id:'nc', label:'New Customers'}], calc: (v) => v.nc ? `Acquisition Cost: $${(v.mc / v.nc).toFixed(2)}` : 'Err' },
+    { id: 'ltv', name: 'Customer LTV', icon: 'heart-handshake', inputs: [{id:'ao', label:'Avg Order Value ($)'}, {id:'pf', label:'Purchase Freq/Yr'}, {id:'cl', label:'Customer Lifespan (Yrs)'}], calc: (v) => `Lifetime Value: $${(v.ao * v.pf * v.cl).toFixed(2)}` },
+    { id: 'depreciation', name: 'Straight-Line Depreciation', icon: 'trending-down', inputs: [{id:'cost', label:'Asset Cost ($)'}, {id:'salvage', label:'Salvage Value ($)'}, {id:'life', label:'Useful Life (Yrs)'}], calc: (v) => v.life ? `Yearly Depreciation: $${((v.cost - v.salvage) / v.life).toFixed(2)}` : 'Err' },
+    { id: 'discount', name: 'Discount Impact', icon: 'badge-percent', inputs: [{id:'price', label:'Original Price ($)'}, {id:'disc', label:'Discount (%)'}], calc: (v) => `New Price: $${(v.price * (1 - v.disc/100)).toFixed(2)} | Saved: $${(v.price * (v.disc/100)).toFixed(2)}` },
+    { id: 'gst_vat', name: 'GST/VAT Calculator', icon: 'receipt', inputs: [{id:'amount', label:'Amount ($)'}, {id:'rate', label:'Tax Rate (%)'}], calc: (v) => `Tax: $${(v.amount * (v.rate/100)).toFixed(2)} | Total: $${(v.amount * (1 + v.rate/100)).toFixed(2)}` }
+];
+
+function renderCalculators() {
+    const grid = document.getElementById('calcGrid');
+    if (!grid) return;
+    
+    let html = '';
+    calculators.forEach(c => {
+        let inputsHtml = '';
+        c.inputs.forEach(inp => {
+            inputsHtml += `<div class="mb-2"><label class="field-label block mb-1">${inp.label}</label><input type="number" class="calc-input" data-calc-id="${c.id}" data-input-id="${inp.id}" placeholder="0" step="any"></div>`;
+        });
+
+        html += `
+        <div class="glass p-5 rounded-xl calc-card" data-calc-card="${c.id}">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="stat-icon" style="background:#dbeafe"><i data-lucide="${c.icon}" class="w-5 h-5" style="color:var(--blue)"></i></div>
+                <h4 class="font-bold text-slate-800 text-sm">${c.name}</h4>
+            </div>
+            <div class="calc-display" id="display-${c.id}">0</div>
+            <div class="space-y-1">${inputsHtml}</div>
+        </div>`;
+    });
+
+    grid.innerHTML = html;
+    lucide.createIcons();
+
+    // Attach live calculation listeners
+    grid.querySelectorAll('.calc-input').forEach(input => {
+        input.addEventListener('input', () => {
+            const calcId = input.getAttribute('data-calc-id');
+            const calcObj = calculators.find(c => c.id === calcId);
+            const vals = {};
+            
+            grid.querySelectorAll(`[data-calc-id="${calcId}"]`).forEach(inp => {
+                vals[inp.getAttribute('data-input-id')] = parseFloat(inp.value) || 0;
+            });
+
+            const display = document.getElementById(`display-${calcId}`);
+            try {
+                display.textContent = calcObj.calc(vals);
+            } catch(e) {
+                display.textContent = 'Error';
+            }
+        });
+    });
+}
+
+// Hook calculators into navigation
+const origInitNav = initNavigation; // preserve original
+function initNavigation() {
+    origInitNav();
+    
+    // Specific listener for calculators page
+    document.querySelector('[data-page="calculators"]').addEventListener('click', () => {
+        renderCalculators();
+    });
+    
+    // Specific listener for warehouse page to load both grids
+    document.querySelector('[data-page="warehouse"]').addEventListener('click', async () => {
+        await loadData('warehouses');
+        await loadData('shipments');
+    });
+}
+// ── Toast ──
+function showToast(msg, type) {
+    type = type || 'success';
+    var t = document.getElementById('toastEl');
+    t.textContent = msg;
+    t.className = 'toast toast-' + type + ' show';
+    setTimeout(function() { t.classList.remove('show'); }, 3000);
+}
+
+// ── Badge class helper ──
+function badgeClass(status) {
+    if (!status) return 'badge-active';
+    var s = status.toLowerCase();
+    if (['active','completed','paid','in use','new','good'].indexOf(s) !== -1) return 'badge-completed';
+    if (['pending','on hold','probation','on leave'].indexOf(s) !== -1) return 'badge-pending';
+    if (['overdue','terminated','disposed','cancelled'].indexOf(s) !== -1) return 'badge-inactive';
+    if (['discontinued','out of stock','in storage'].indexOf(s) !== -1) return 'badge-discontinued';
+    return 'badge-active';
+}
+
+// ── Safe text (prevent XSS in card rendering) ──
+function esc(str) {
+    if (str == null) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Render Cards ──
+function renderCards(type, rows) {
+    var s = schemas[type];
+    var grid = document.getElementById(type + 'Grid');
+    if (!grid) { console.error('Grid not found:', type + 'Grid'); return; }
+
+    if (!rows || !rows.length) {
+        grid.innerHTML = '<div class="col-span-full text-center py-16 text-slate-400">' +
+            '<i data-lucide="' + s.icon + '" class="w-12 h-12 mx-auto mb-3 opacity-30"></i>' +
+            '<p class="text-sm">No ' + s.label.toLowerCase() + 's yet. Click the add button above.</p></div>';
+        lucide.createIcons();
+        return;
+    }
+
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var title = esc(s.cardTitle(r));
+        var badge = esc(s.cardBadge(r));
+        var bc = badgeClass(s.cardBadge(r));
+        var fields = s.cardFields(r);
+
+        var fieldsHtml = '';
+        for (var j = 0; j < fields.length; j++) {
+            var lbl = fields[j][0];
+            var val = fields[j][1];
+            if (val != null && val !== '' && val !== '—') {
+                fieldsHtml += '<div class="flex justify-between gap-2">' +
+                    '<span class="field-label">' + esc(lbl) + '</span>' +
+                    '<span class="field-value text-right">' + esc(val) + '</span></div>';
+            }
+        }
+
+        var desc = r.description ? '<p class="text-xs text-slate-400 mt-2 line-clamp-2">' + esc(r.description) + '</p>' : '';
+
+        html += '<div class="glass p-4 rounded-xl data-card">' +
+            '<div class="flex items-start justify-between mb-3">' +
+                '<h4 class="font-bold text-slate-800 text-sm leading-tight">' + title + '</h4>' +
+                '<span class="badge ' + bc + ' ml-2 flex-shrink-0">' + badge + '</span>' +
+            '</div>' +
+            '<div class="space-y-1.5 mb-2">' + fieldsHtml + '</div>' +
+            desc +
+            '<div class="flex gap-2 mt-3 pt-3 border-t border-slate-100">' +
+                '<button data-action="edit" data-type="' + type + '" data-id="' + r.id + '" class="edit-btn flex-1 text-xs py-1.5 rounded-md font-medium hover:bg-blue-50" style="color:var(--blue)">Edit</button>' +
+                '<button data-action="delete" data-type="' + type + '" data-id="' + r.id + '" class="del-btn flex-1 text-xs py-1.5 rounded-md font-medium text-red-500 hover:bg-red-50">Delete</button>' +
+            '</div></div>';
+    }
+
+    grid.innerHTML = html;
+    lucide.createIcons();
+
+    // Bind edit/delete via event delegation
+    grid.onclick = function(e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var typ = btn.getAttribute('data-type');
+        var id = btn.getAttribute('data-id');
+        if (action === 'edit') showEditModal(typ, id);
+        else if (action === 'delete') deleteItem(typ, id);
+    };
+}
+
+// ── Load one type ──
+async function loadData(type) {
+    var s = schemas[type];
+    if (!s) return;
+    var result = await supabaseClient.from(s.table).select('*').order('created_at', { ascending: false });
+    if (result.error) {
+        console.error('Load error for', type, result.error);
+        showToast('Load error: ' + result.error.message, 'error');
+        return;
+    }
+    dataCache[type] = result.data || [];
+    renderCards(type, dataCache[type]);
+}
+
+// ── Load ALL types ──
+async function loadAllData() {
+    var types = Object.keys(schemas);
+    var promises = types.map(function(t) {
+        return supabaseClient.from(schemas[t].table).select('*').order('created_at', { ascending: false });
+    });
+    var results = await Promise.allSettled(promises);
+    for (var i = 0; i < types.length; i++) {
+        if (results[i].status === 'fulfilled') {
+            dataCache[types[i]] = results[i].value.data || [];
+        } else {
+            console.error('Failed to load', types[i], results[i].reason);
+            dataCache[types[i]] = [];
+        }
+    }
+}
+
+// ── Dashboard ──
+function refreshDashboard() {
+    var d = dataCache;
+    var el = function(id) { return document.getElementById(id); };
+
+    if (!el('statProducts')) return;
+
+    el('statProducts').textContent = d.products.length;
+    var totalExp = 0;
+    for (var i = 0; i < d.expenses.length; i++) totalExp += Number(d.expenses[i].amount) || 0;
+    el('statExpenses').textContent = '$' + totalExp.toFixed(0);
+    el('statServices').textContent = d.services.length;
+    el('statEmployees').textContent = d.employees.length;
+    el('statAssets').textContent = d.assets.length;
+    var totalRev = 0;
+    for (var i = 0; i < d.services.length; i++) totalRev += Number(d.services[i].revenue) || 0;
+    el('statRevenue').textContent = '$' + totalRev.toFixed(0);
+
+    renderDashCharts(d);
+}
+
+function renderDashCharts(d) {
+    if (chartInstances.dashExp) { chartInstances.dashExp.destroy(); chartInstances.dashExp = null; }
+    if (chartInstances.dashProd) { chartInstances.dashProd.destroy(); chartInstances.dashProd = null; }
+
+    var expCats = {};
+    d.expenses.forEach(function(r) { var c = r.category || 'Other'; expCats[c] = (expCats[c] || 0) + (Number(r.amount) || 0); });
+    var expLabels = Object.keys(expCats);
+    var expValues = Object.keys(expCats).map(function(k) { return expCats[k]; });
+
+    var ctx1 = document.getElementById('dashExpChart');
+    if (ctx1) {
+        chartInstances.dashExp = new Chart(ctx1, {
+            type: 'doughnut',
+            data: { labels: expLabels, datasets: [{ data: expValues, backgroundColor: ['#2563eb','#3b82f6','#60a5fa','#93c5fd','#bfdbfe','#dbeafe','#1d4ed8','#1e40af'] }] },
+            options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+        });
+    }
+
+    var prodCats = {};
+    d.products.forEach(function(r) { var c = r.type || 'Other'; prodCats[c] = (prodCats[c] || 0) + 1; });
+    var prodLabels = Object.keys(prodCats);
+    var prodValues = Object.keys(prodCats).map(function(k) { return prodCats[k]; });
+
+    var ctx2 = document.getElementById('dashProdChart');
+    if (ctx2) {
+        chartInstances.dashProd = new Chart(ctx2, {
+            type: 'bar',
+            data: { labels: prodLabels, datasets: [{ label: 'Count', data: prodValues, backgroundColor: '#3b82f6', borderRadius: 6 }] },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    }
+}
+
+// ── Charts Page ──
+function loadCharts() {
+    var d = dataCache;
+
+    // Destroy old
+    ['ps','me','sr','ed','av','er'].forEach(function(k) {
+        if (chartInstances[k]) { chartInstances[k].destroy(); chartInstances[k] = null; }
+    });
+
+    // 1 - Product Stock
+    var prodStock = {};
+    d.products.forEach(function(r) { prodStock[r.name] = (prodStock[r.name] || 0) + Number(r.stock_quantity || 0); });
+    var psL = Object.keys(prodStock).slice(0, 10);
+    var psV = psL.map(function(k) { return prodStock[k]; });
+    chartInstances.ps = new Chart(document.getElementById('chartProdStock'), {
+        type: 'bar', data: { labels: psL, datasets: [{ label: 'Stock', data: psV, backgroundColor: '#3b82f6', borderRadius: 6 }] },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // 2 - Monthly Expenses
+    var monthlyExp = {};
+    d.expenses.forEach(function(r) { if (r.date) { var m = r.date.substring(0, 7); monthlyExp[m] = (monthlyExp[m] || 0) + Number(r.amount || 0); } });
+    var meL = Object.keys(monthlyExp).sort();
+    var meV = meL.map(function(k) { return monthlyExp[k]; });
+    chartInstances.me = new Chart(document.getElementById('chartMonthlyExp'), {
+        type: 'line', data: { labels: meL, datasets: [{ label: 'Expenses', data: meV, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.1)', fill: true, tension: 0.3 }] },
+        options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+
+    // 3 - Service Revenue by Client
+    var svcRev = {};
+    d.services.forEach(function(r) { svcRev[r.client_name] = (svcRev[r.client_name] || 0) + Number(r.revenue || 0); });
+    var srL = Object.keys(svcRev).slice(0, 10);
+    var srV = srL.map(function(k) { return svcRev[k]; });
+    chartInstances.sr = new Chart(document.getElementById('chartSvcRevenue'), {
+        type: 'bar', data: { labels: srL, datasets: [{ label: 'Revenue', data: srV, backgroundColor: '#60a5fa', borderRadius: 6 }] },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // 4 - Employee Dept
+    var empDept = {};
+    d.employees.forEach(function(r) { empDept[r.department] = (empDept[r.department] || 0) + 1; });
+    chartInstances.ed = new Chart(document.getElementById('chartEmpDept'), {
+        type: 'doughnut', data: { labels: Object.keys(empDept), datasets: [{ data: Object.values(empDept), backgroundColor: ['#2563eb','#3b82f6','#60a5fa','#93c5fd','#bfdbfe','#dbeafe','#1d4ed8','#1e40af','#6366f1','#818cf8'] }] },
+        options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+    });
+
+    // 5 - Asset Value by Type
+    var assetVal = {};
+    d.assets.forEach(function(r) { assetVal[r.type] = (assetVal[r.type] || 0) + Number(r.current_value || 0); });
+    chartInstances.av = new Chart(document.getElementById('chartAssetVal'), {
+        type: 'pie', data: { labels: Object.keys(assetVal), datasets: [{ data: Object.values(assetVal), backgroundColor: ['#2563eb','#60a5fa','#93c5fd','#bfdbfe','#dbeafe','#1d4ed8'] }] },
+        options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+    });
+
+    // 6 - Expense vs Revenue
+    var totalExp = 0; d.expenses.forEach(function(r) { totalExp += Number(r.amount || 0); });
+    var totalRev = 0; d.services.forEach(function(r) { totalRev += Number(r.revenue || 0); });
+    chartInstances.er = new Chart(document.getElementById('chartExpRev'), {
+        type: 'bar', data: { labels: ['Total Expenses', 'Total Revenue'], datasets: [{ data: [totalExp, totalRev], backgroundColor: ['#ef4444', '#2563eb'], borderRadius: 8 }] },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+}
+
+// ── Modal ──
+function closeModal() {
+    document.getElementById('modalOverlay').style.display = 'none';
+    currentEditType = null;
+    currentEditId = null;
+}
+
+function showAddModal(type) {
+    currentEditType = type;
+    currentEditId = null;
+    var s = schemas[type];
+    document.getElementById('modalTitle').textContent = 'Add ' + s.label;
+    buildModalForm(s.fields, {});
+    document.getElementById('modalOverlay').style.display = 'flex';
+}
+
+function showEditModal(type, id) {
+    currentEditType = type;
+    currentEditId = id;
+    var s = schemas[type];
+    var row = null;
+    var list = dataCache[type] || [];
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].id === id) { row = list[i]; break; }
+    }
+    if (!row) { showToast('Item not found in cache', 'error'); return; }
+    document.getElementById('modalTitle').textContent = 'Edit ' + s.label;
+    buildModalForm(s.fields, row);
+    document.getElementById('modalOverlay').style.display = 'flex';
+}
+
+function buildModalForm(fields, row) {
+    var form = document.getElementById('modalForm');
+    var html = '';
+    for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        var val = row[f.key] != null ? row[f.key] : '';
+        var reqMark = f.required ? ' *' : '';
+        html += '<div><label class="field-label block mb-1">' + esc(f.label) + reqMark + '</label>';
+
+        if (f.type === 'textarea') {
+            html += '<textarea name="' + f.key + '" class="input-field" rows="2" placeholder="' + esc(f.placeholder || '') + '">' + esc(val) + '</textarea>';
+        } else if (f.type === 'select') {
+            html += '<select name="' + f.key + '" class="input-field"' + (f.required ? ' required' : '') + '>';
+            html += '<option value="">Select...</option>';
+            for (var j = 0; j < f.options.length; j++) {
+                var sel = (String(val) === f.options[j]) ? ' selected' : '';
+                html += '<option value="' + esc(f.options[j]) + '"' + sel + '>' + esc(f.options[j]) + '</option>';
+            }
+            html += '</select>';
+        } else {
+            var stepAttr = f.step ? ' step="' + f.step + '"' : '';
+            var reqAttr = f.required ? ' required' : '';
+            html += '<input type="' + f.type + '" name="' + f.key + '" class="input-field" value="' + esc(val) + '" placeholder="' + esc(f.placeholder || '') + '"' + stepAttr + reqAttr + '>';
+        }
+        html += '</div>';
+    }
+    html += '<button type="submit" class="w-full text-white font-medium py-2.5 rounded-lg transition mt-2" style="background:var(--blue)">' + (currentEditId ? 'Update' : 'Save') + '</button>';
+    form.innerHTML = html;
+}
+
+// ── Save (Add / Edit) ──
+async function handleSave(e) {
+    e.preventDefault();
+    if (!currentEditType) return;
+
+    var s = schemas[currentEditType];
+    var form = document.getElementById('modalForm');
+    var obj = {};
+
+    for (var i = 0; i < s.fields.length; i++) {
+        var f = s.fields[i];
+        var el = form.querySelector('[name="' + f.key + '"]');
+        if (!el) continue;
+        var v = el.value;
+        if (f.type === 'number') {
+            obj[f.key] = v !== '' ? parseFloat(v) : null;
+        } else {
+            obj[f.key] = v === '' ? null : v;
+        }
+    }
+
+    var error;
+    if (currentEditId) {
+        var res = await supabaseClient.from(s.table).update(obj).eq('id', currentEditId);
+        error = res.error;
+    } else {
+        obj.user_id = currentUser.id;
+        var res = await supabaseClient.from(s.table).insert(obj);
+        error = res.error;
+    }
+
+    if (error) {
+        showToast('Save failed: ' + error.message, 'error');
+        return;
+    }
+
+    showToast(s.label + (currentEditId ? ' updated!' : ' added!'));
+    closeModal();
+
+    // Full reload
+    await loadAllData();
+    renderActiveSection();
+}
+
+// ── Delete ──
+async function deleteItem(type, id) {
+    var s = schemas[type];
+    if (!confirm('Delete this ' + s.label.toLowerCase() + '?')) return;
+
+    var result = await supabaseClient.from(s.table).delete().eq('id', id);
+    if (result.error) {
+        showToast('Delete failed: ' + result.error.message, 'error');
+        return;
+    }
+
+    showToast(s.label + ' deleted!');
+    await loadAllData();
+    renderActiveSection();
+}
+
+// ── Render whatever section is currently active ──
+function renderActiveSection() {
+    var activeSec = document.querySelector('.section.active');
+    if (!activeSec) return;
+
+    var secId = activeSec.id;
+
+    if (secId === 'dashboardSection') {
+        refreshDashboard();
+    } else if (secId === 'chartsSection') {
+        refreshDashboard();
+        loadCharts();
+    } else {
+        var type = secId.replace('Section', '');
+        if (schemas[type]) {
+            renderCards(type, dataCache[type] || []);
+        }
+    }
+}
+
+// ── Navigation ──
+function initNavigation() {
+    var sidebar = document.getElementById('sidebar');
+    var overlay = document.getElementById('sidebarOverlay');
+
+    document.getElementById('menuToggle').addEventListener('click', function() {
+        sidebar.classList.remove('closed');
+        sidebar.classList.add('open');
+        overlay.classList.add('active');
+    });
+
+    document.getElementById('closeSidebar').addEventListener('click', closeSidebar);
+    overlay.addEventListener('click', closeSidebar);
+
+    function closeSidebar() {
+        sidebar.classList.add('closed');
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
+
+    // Nav buttons
+    document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        btn.addEventListener('click', async function() {
+            document.querySelectorAll('.nav-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+
+            var pg = btn.getAttribute('data-page');
+            document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+            var sec = document.getElementById(pg + 'Section');
+            if (sec) sec.classList.add('active');
+
+            closeSidebar();
+
+            if (pg === 'dashboard') {
+                refreshDashboard();
+            } else if (schemas[pg]) {
+                await loadData(pg);
+            } else if (pg === 'charts') {
+                refreshDashboard();
+                loadCharts();
+            }
+        });
+    });
+}
+
+// ── Auth ──
+function initAuth() {
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        var email = document.getElementById('loginEmail').value;
+        var password = document.getElementById('loginPassword').value;
+        var result = await supabaseClient.auth.signInWithPassword({ email: email, password: password });
+        if (result.error) {
+            var el = document.getElementById('loginError');
+            el.textContent = result.error.message;
+            el.classList.remove('hidden');
+        } else {
+            await onAuthSuccess();
+        }
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        var email = document.getElementById('signupEmail').value;
+        var password = document.getElementById('signupPassword').value;
+        var result = await supabaseClient.auth.signUp({ email: email, password: password });
+        if (result.error) {
+            var el = document.getElementById('signupError');
+            el.textContent = result.error.message;
+            el.classList.remove('hidden');
+        } else {
+            showToast('Account created! Check email for verification.');
+            await onAuthSuccess();
+        }
+    });
+
+    document.getElementById('showSignup').addEventListener('click', function(e) {
+        e.preventDefault();
+        document.getElementById('loginForm').classList.add('hidden');
+        document.getElementById('signupForm').classList.remove('hidden');
+    });
+
+    document.getElementById('showLogin').addEventListener('click', function(e) {
+        e.preventDefault();
+        document.getElementById('signupForm').classList.add('hidden');
+        document.getElementById('loginForm').classList.remove('hidden');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async function() {
+        await supabaseClient.auth.signOut();
+        location.reload();
+    });
+}
+
+async function onAuthSuccess() {
+    var result = await supabaseClient.auth.getSession();
+    var session = result.data.session;
+    if (!session) return;
+
+    currentUser = session.user;
+    document.getElementById('authPage').classList.remove('active');
+    document.getElementById('dashboardPage').classList.add('active');
+    document.getElementById('menuToggle').classList.remove('hidden');
+
+    var email = currentUser.email || '';
+    document.getElementById('userNameDisplay').textContent = email.split('@')[0];
+    document.getElementById('userAvatar').textContent = (email[0] || 'U').toUpperCase();
+
+    // Load all data then render
+    console.log('[Epsilon Azure] Loading all data for user:', email);
+    await loadAllData();
+    console.log('[Epsilon Azure] Data loaded:', JSON.stringify(Object.keys(dataCache).map(function(k) { return k + ':' + dataCache[k].length; })));
+    refreshDashboard();
+}
+
+// ── Modal event wiring ──
+function initModal() {
+    var overlay = document.getElementById('modalOverlay');
+    overlay.addEventListener('click', function(e) {
+        if (e.target === overlay) closeModal();
+    });
+
+    document.getElementById('modalForm').addEventListener('submit', handleSave);
+}
+
+// ── Realtime subscriptions ──
+function initRealtime() {
+    var types = Object.keys(schemas);
+    types.forEach(function(t) {
+        supabaseClient
+            .channel('rt-' + t)
+            .on('postgres_changes', { event: '*', schema: 'public', table: t }, function() {
+                console.log('[Realtime] Change detected on', t);
+                loadData(t);
+            })
+            .subscribe();
+    });
+}
+
+// ── BOOT ──
+async function boot() {
+    console.log('[Epsilon Azure] Booting...');
+    lucide.createIcons();
+
+    initNavigation();
+    initAuth();
+    initModal();
+    initRealtime();
+
+    // Check existing session
+    var result = await supabaseClient.auth.getSession();
+    if (result.data.session) {
+        console.log('[Epsilon Azure] Existing session found');
+        await onAuthSuccess();
+    } else {
+        console.log('[Epsilon Azure] No session, showing auth page');
+    }
+}
+
+// Run on DOM ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+} else {
+    boot();
+}
+// ============================================
+// PAUI CONFIG
+// ============================================
+const PAUI_CONFIG = {
+    ssn: 'azr',
+    lsn: 'Epsilon azre',
+    pnb: ['warehouse', 'calculators'],                           // Premium nav buttons — add your premium pages here later
+    npnb: [                            // Non-premium nav buttons — all current pages
+        'dashboard',
+        'products',
+        'expenses',
+        'services',
+        'employees',
+        'assets',
+        'charts'
+    ],
+};
+// ============================================
+// PAUI CORE — don't touch below
+// ============================================
+
+// Resolve a nav element by id first, then by data-page attribute
+function pauiResolveNavEl(value) {
+    const byId = document.getElementById(value);
+    if (byId) return byId;
+
+    const byDataPage = document.querySelector(`[data-page="${value}"]`);
+    if (byDataPage) return byDataPage;
+
+    console.warn(`PAUI: nav element "${value}" not found by id or data-page`);
+    return null;
+}
+
+// Show nav buttons (accepts array of ids or data-page values)
+function showNavBtn(btns) {
+    btns.forEach(val => {
+        const el = pauiResolveNavEl(val);
+        if (el) el.style.display = '';
+    });
+}
+
+// Hide nav buttons (accepts array of ids or data-page values)
+function hideNavBtn(btns) {
+    btns.forEach(val => {
+        const el = pauiResolveNavEl(val);
+        if (el) el.style.display = 'none';
+    });
+}
+
+// Load premium status from Supabase and toggle nav visibility
+async function pauiLoadAccess() {
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
+
+    if (!user || authError) {
+        hideNavBtn(PAUI_CONFIG.pnb);
+        showNavBtn(PAUI_CONFIG.npnb);
+        return false;
+    }
+
+    const columnName = `paui_${PAUI_CONFIG.ssn}`;
+
+    const { data, error } = await supabaseClient
+        .from('profiles')
+        .select(columnName)
+        .eq('id', user.id)
+        .single();
+
+    if (error || !data) {
+        console.error('PAUI: error fetching premium status', error);
+        hideNavBtn(PAUI_CONFIG.pnb);
+        showNavBtn(PAUI_CONFIG.npnb);
+        return false;
+    }
+
+    const isPremium = data[columnName];
+
+    if (isPremium === true) {
+        showNavBtn(PAUI_CONFIG.pnb);
+        showNavBtn(PAUI_CONFIG.npnb);
+    } else {
+        hideNavBtn(PAUI_CONFIG.pnb);
+        showNavBtn(PAUI_CONFIG.npnb);
+    }
+
+    return isPremium;
+}
+
+// ============================================
+// INIT
+// ============================================
+pauiLoadAccess();
+</script>
+<!--
+╔══════════════════════════════════════════════════════════════╗
+║  SQL SNIPPETS — Run these in Supabase SQL Editor             ║
+╚══════════════════════════════════════════════════════════════╝
+
+-- Products Table
+CREATE TABLE IF NOT EXISTS products (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    type TEXT,
+    category TEXT,
+    sku TEXT,
+    description TEXT,
+    buying_price NUMERIC,
+    selling_price NUMERIC,
+    stock_quantity INTEGER,
+    min_stock INTEGER,
+    expiry_date DATE,
+    supplier TEXT,
+    status TEXT DEFAULT 'Active',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE products ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can view own products" ON products FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own products" ON products FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own products" ON products FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own products" ON products FOR DELETE USING (auth.uid() = user_id);
+
+-- Expenses Table
+CREATE TABLE IF NOT EXISTS expenses (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    category TEXT,
+    amount NUMERIC,
+    date DATE,
+    payment_method TEXT,
+    vendor TEXT,
+    description TEXT,
+    recurring TEXT DEFAULT 'No',
+    status TEXT DEFAULT 'Pending',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can view own expenses" ON expenses FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own expenses" ON expenses FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own expenses" ON expenses FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own expenses" ON expenses FOR DELETE USING (auth.uid() = user_id);
+
+-- Services Table
+CREATE TABLE IF NOT EXISTS services (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    type TEXT,
+    category TEXT,
+    client_name TEXT,
+    rate NUMERIC,
+    duration TEXT,
+    revenue NUMERIC,
+    start_date DATE,
+    end_date DATE,
+    description TEXT,
+    status TEXT DEFAULT 'Active',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE services ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can view own services" ON services FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own services" ON services FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own services" ON services FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own services" ON services FOR DELETE USING (auth.uid() = user_id);
+
+-- Employees Table
+CREATE TABLE IF NOT EXISTS employees (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    email TEXT,
+    phone TEXT,
+    department TEXT,
+    position TEXT,
+    salary NUMERIC,
+    hire_date DATE,
+    address TEXT,
+    status TEXT DEFAULT 'Active',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can view own employees" ON employees FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own employees" ON employees FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own employees" ON employees FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own employees" ON employees FOR DELETE USING (auth.uid() = user_id);
+
+-- Assets Table
+CREATE TABLE IF NOT EXISTS assets (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    type TEXT,
+    category TEXT,
+    serial_number TEXT,
+    purchase_date DATE,
+    purchase_price NUMERIC,
+    current_value NUMERIC,
+    location TEXT,
+    assigned_to TEXT,
+    condition TEXT,
+    warranty_expiry DATE,
+    status TEXT DEFAULT 'In Use',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can view own assets" ON assets FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own assets" ON assets FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own assets" ON assets FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own assets" ON assets FOR DELETE USING (auth.uid() = user_id);
+-->
+<script>
+(function() {
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        // ── WAREHOUSE LOADER ──
+        const warehouseBtn = document.querySelector('[data-page="warehouse"]');
+        if (warehouseBtn) {
+            warehouseBtn.addEventListener('click', async function() {
+                // Small delay to let your core JS switch the active section first
+                setTimeout(async () => {
+                    const section = document.getElementById('warehouseSection');
+                    if (section && section.classList.contains('active')) {
+                        // Load both grids simultaneously
+                        await loadData('warehouses');
+                        await loadData('shipments');
+                    }
+                }, 50);
+            });
+        }
+
+        // ── CALCULATORS LOADER ──
+        const calcBtn = document.querySelector('[data-page="calculators"]');
+        if (calcBtn) {
+            calcBtn.addEventListener('click', function() {
+                setTimeout(() => {
+                    const section = document.getElementById('calculatorsSection');
+                    if (section && section.classList.contains('active')) {
+                        renderCalculators();
+                    }
+                }, 50);
+            });
+        }
+
+    });
+})();
+</script>
+<script>
+  // Example for a dark mode site with a blue theme
+window.PAUI_DARK_MODE = false; 
+window.PAUI_THEME_COLOR = '#0000FF';
+
+(function() {
+    // ============================================
+    // DYNAMIC THEME CONFIG
+    // ============================================
+    const PRIMARY_COLOR = window.PAUI_THEME_COLOR || '#6366F1'; 
+    const IS_DARK_MODE = window.PAUI_DARK_MODE || false;
+
+    // Derived theme colors
+    const TEXT_COLOR = IS_DARK_MODE ? '#FFFFFF' : '#000000';
+    const CARD_BG = IS_DARK_MODE ? '#1E293B' : '#FFFFFF';
+    const OVERLAY_BG = IS_DARK_MODE ? 'rgba(0,0,0,0.8)' : 'rgba(0,0,0,0.6)';
+    const INPUT_BG = IS_DARK_MODE ? '#334155' : '#F3F4F6';
+    const INPUT_BORDER = IS_DARK_MODE ? '#475569' : '#D1D5DB';
+    const SUBTLE_TEXT = IS_DARK_MODE ? '#94A3B8' : '#64748B';
+
+    // ============================================
+    // CSS INJECTION
+    // ============================================
+    const style = document.createElement('style');
+    style.innerHTML = `
+        .paui-premium-btn {
+            background: ${PRIMARY_COLOR};
+            color: ${TEXT_COLOR};
+            font-weight: 700;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            transition: transform 0.2s, opacity 0.2s;
+            margin-left: auto;
+        }
+        .paui-premium-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .paui-premium-btn svg { width: 18px; height: 18px; }
+
+        .paui-grad-text {
+            background: linear-gradient(135deg, #EC4899, #8B5CF6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        .paui-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: ${OVERLAY_BG}; backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center; z-index: 9999;
+            animation: pauiFadeIn 0.3s ease-out;
+        }
+        .paui-overlay.active { display: flex; }
+
+        .paui-card {
+            background: ${CARD_BG}; color: ${TEXT_COLOR}; border-radius: 16px; padding: 24px;
+            max-width: 400px; width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            text-align: center; max-height: 90vh; overflow-y: auto;
+        }
+        .paui-card h2 { margin-top: 0; font-size: 22px; color: ${TEXT_COLOR}; }
+        .paui-card p { font-size: 14px; color: ${SUBTLE_TEXT}; margin-bottom: 10px; }
+        
+        .paui-input {
+            width: 100%; padding: 12px; border: 1px solid ${INPUT_BORDER}; border-radius: 8px;
+            background: ${INPUT_BG}; color: ${TEXT_COLOR};
+            font-size: 16px; text-transform: uppercase; letter-spacing: 2px;
+            text-align: center; margin-bottom: 15px; box-sizing: border-box;
+        }
+        .paui-input:focus { outline: none; border-color: ${PRIMARY_COLOR}; box-shadow: 0 0 0 2px ${PRIMARY_COLOR}33; }
+
+        .paui-btn { padding: 12px 20px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; width: 100%; margin-bottom: 8px; font-size: 15px; transition: opacity 0.2s; }
+        .paui-btn:hover { opacity: 0.9; }
+        .paui-btn-primary { background: ${PRIMARY_COLOR}; color: ${TEXT_COLOR}; }
+        .paui-btn-green { background: #00C853; color: #fff; }
+        .paui-btn-outline { background: transparent; border: 1px solid ${INPUT_BORDER}; color: ${TEXT_COLOR}; }
+        .paui-btn-link { background: #00C853; color: #fff; text-decoration: none; display: block; }
+        .paui-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        
+        .paui-error { color: #ff3333; font-size: 12px; margin-top: -10px; margin-bottom: 10px; display: none; }
+        .paui-pay-details { background: ${INPUT_BG}; padding: 12px; border-radius: 8px; margin-bottom: 15px; text-align: left; font-size: 13px; color: ${TEXT_COLOR};}
+        .paui-pay-details strong { color: ${TEXT_COLOR}; }
+        
+        /* Custom Checklist & Pages */
+        .paui-terms-wrap { display: flex; align-items: flex-start; gap: 8px; text-align: left; margin: 15px 0; font-size: 12px; color: ${SUBTLE_TEXT}; }
+        .paui-terms-wrap input { margin-top: 2px; accent-color: ${PRIMARY_COLOR}; }
+        .paui-page-list { text-align: left; margin: 10px 0 20px 0; padding-left: 20px; font-size: 14px; color: ${TEXT_COLOR}; }
+        .paui-page-list li { margin-bottom: 4px; }
+        .paui-duration-badge { display: inline-block; font-size: 12px; background: ${INPUT_BG}; padding: 4px 12px; border-radius: 20px; margin-bottom: 10px; font-weight: 600; color: ${PRIMARY_COLOR}; }
+
+        /* Custom Notification */
+        #pauiNotifOverlay { z-index: 10001; }
+        .paui-notif-box { text-align: center; }
+        .paui-notif-icon { font-size: 40px; margin-bottom: 10px; }
+        .paui-notif-body { text-align: left; font-size: 14px; line-height: 1.5; margin-bottom: 20px; }
+
+        /* Fallback fixed button */
+        .paui-fixed-fallback { position: fixed; bottom: 20px; right: 20px; z-index: 9998; margin-left: 0; }
+
+        @keyframes pauiFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    `;
+    document.head.appendChild(style);
+
+    // ============================================
+    // HTML INJECTION
+    // ============================================
+    const wrapper = document.createElement('div');
+    wrapper.id = 'paui-premium-container';
+    wrapper.innerHTML = `
+        <!-- The Button -->
+        <button class="paui-premium-btn" id="pauiUnlockBtn" onclick="window.pauiOpenAdDialog()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 12v2h14v-2"/></svg>
+            UNLOCK PREMIUM
+        </button>
+
+        <!-- Dialog 1: Ad -->
+        <div id="pauiAdDialog" class="paui-overlay">
+            <div class="paui-card">
+                <h2>Go <span class="paui-grad-text">Premium</span> Today!</h2>
+                <p>Unlock exclusive features and pages to supercharge your experience:</p>
+                
+                <ul id="pauiAdPagesList" class="paui-page-list"></ul>
+
+                <div class="paui-duration-badge" style="color:#800080;">⏱️ Valid for 30 Days</div>
+
+                <div class="paui-terms-wrap">
+                    <input type="checkbox" id="pauiTermsCheck">
+                    <label for="pauiTermsCheck">I agree to the 7-day refund policy and terms of service.</label>
+                </div>
+
+                <button class="paui-btn paui-btn-primary" id="pauiBuyBtn" disabled onclick="window.pauiBuyPremium()">Buy Premium - 250 KSH</button>
+                <button class="paui-btn paui-btn-outline" onclick="window.pauiCloseDialog('pauiAdDialog')">Cancel</button>
+            </div>
+        </div>
+
+        <!-- Dialog 2: M-Pesa Payment -->
+        <div id="pauiMpesaDialog" class="paui-overlay">
+            <div class="paui-card">
+                <h2>Complete <span class="paui-grad-text">Payment</span></h2>
+                <div class="paui-pay-details">
+                    <p><strong>Paybill/Till:</strong> 254748895875</p>
+                    <p><strong>Amount:</strong> 250 KSH</p>
+                </div>
+                
+                <a href="intent://#Intent;package=com.safaricom.mysafaricom;scheme=https;end" class="paui-btn paui-btn-link" target="_blank">
+                    Open MySafaricom App
+                </a>
+                <br>
+                
+                <p style="font-size:12px; margin-top:10px;">After sending, enter the M-Pesa confirmation code below:</p>
+                <input type="text" id="pauiMpesaCodeInput" class="paui-input" placeholder="e.g. SBK3V4K7QR" maxlength="10">
+                <div id="pauiCodeError" class="paui-error">Invalid Safaricom code format.</div>
+                
+                <button class="paui-btn paui-btn-green" onclick="window.pauiVerifyAndSubscribe()">Verify & Subscribe</button>
+                <button class="paui-btn paui-btn-outline" onclick="window.pauiCloseDialog('pauiMpesaDialog')">Cancel</button>
+            </div>
+        </div>
+
+        <!-- Custom Notification Box -->
+        <div id="pauiNotifOverlay" class="paui-overlay">
+            <div class="paui-card paui-notif-box">
+                <div id="pauiNotifIcon" class="paui-notif-icon"></div>
+                <h2 id="pauiNotifTitle"></h2>
+                <div id="pauiNotifBody" class="paui-notif-body"></div>
+                <button class="paui-btn paui-btn-primary" onclick="window.pauiCloseDialog('pauiNotifOverlay')">Okay</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(wrapper);
+
+    // ============================================
+    // SMART NAV INJECTION & LOGIC
+    // ============================================
+    const injectButton = () => {
+        const btn = document.getElementById('pauiUnlockBtn');
+        if (!btn) return;
+
+        const nav = document.querySelector('nav');
+        if (nav) {
+            nav.appendChild(btn);
+        } else {
+            btn.classList.add('paui-fixed-fallback');
+            document.body.appendChild(btn);
+        }
+
+        // Checkbox Logic: Enable Buy button only if terms are agreed to
+        const termsCheck = document.getElementById('pauiTermsCheck');
+        const buyBtn = document.getElementById('pauiBuyBtn');
+        if (termsCheck && buyBtn) {
+            termsCheck.addEventListener('change', (e) => {
+                buyBtn.disabled = !e.target.checked;
+            });
+        }
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', injectButton);
+    } else {
+        injectButton();
+    }
+
+    // ============================================
+    // HELPER FUNCTIONS
+    // ============================================
+    const getPagesListHTML = () => {
+        if (typeof PAUI_CONFIG === 'undefined' || !PAUI_CONFIG.pnb || PAUI_CONFIG.pnb.length === 0) {
+            return '<li>- All Premium Features</li>';
+        }
+        return PAUI_CONFIG.pnb.map(page => `<li>- ${page}</li>`).join('');
+    };
+
+    const showNotification = (title, bodyHTML, isSuccess = true) => {
+        document.getElementById('pauiNotifTitle').innerHTML = title;
+        document.getElementById('pauiNotifBody').innerHTML = bodyHTML;
+        document.getElementById('pauiNotifIcon').textContent = isSuccess ? '🎉' : '⚠️';
+        document.getElementById('pauiNotifOverlay').classList.add('active');
+    };
+
+    // ============================================
+    // GLOBAL ACTION FUNCTIONS
+    // ============================================
+    window.pauiOpenAdDialog = () => {
+        document.getElementById('pauiAdPagesList').innerHTML = getPagesListHTML();
+        document.getElementById('pauiAdDialog').classList.add('active');
+    };
+
+    window.pauiBuyPremium = () => {
+        if (!document.getElementById('pauiTermsCheck').checked) return;
+        window.pauiCloseDialog('pauiAdDialog');
+        document.getElementById('pauiMpesaDialog').classList.add('active');
+    };
+
+    window.pauiCloseDialog = (id) => {
+        document.getElementById(id).classList.remove('active');
+        if (id === 'pauiMpesaDialog') {
+            document.getElementById('pauiMpesaCodeInput').value = '';
+            document.getElementById('pauiCodeError').style.display = 'none';
+        }
+    };
+
+    // ============================================
+    // SAFARICOM VALIDATOR
+    // ============================================
+    const validateSafaricomCode = (code) => {
+        if (code.length !== 10) return false;
+        const regex = /^[A-Z][A-L][1-9A-V][0-9][A-Z0-9]{6}$/;
+        return regex.test(code.toUpperCase());
+    };
+
+    // ============================================
+    // SUPABASE INTEGRATION
+    // ============================================
+    window.pauiVerifyAndSubscribe = async () => {
+        const codeInput = document.getElementById('pauiMpesaCodeInput');
+        const errorDiv = document.getElementById('pauiCodeError');
+        const code = codeInput.value.trim().toUpperCase();
+
+        if (!validateSafaricomCode(code)) {
+            errorDiv.style.display = 'block';
+            codeInput.style.borderColor = '#ff3333';
+            return;
+        } else {
+            errorDiv.style.display = 'none';
+            codeInput.style.borderColor = '#00C853';
+        }
+
+        if (typeof supabaseClient === 'undefined' || typeof PAUI_CONFIG === 'undefined') {
+            showNotification('System Error', 'Core configuration missing. Cannot verify.', false);
+            return;
+        }
+
+        const site = PAUI_CONFIG.ssn;
+
+        const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
+        if (!user || authError) {
+            showNotification('Not Logged In', 'You must be logged in to verify payment and unlock premium.', false);
+            return;
+        }
+
+        const now = new Date();
+        const dateStr = now.toISOString().split('T')[0];
+        const timeStr = now.toTimeString().split(' ')[0];
+
+        const { error: insertError } = await supabaseClient.from('premium_subscription').insert({
+            uuid: user.id,
+            email: user.email,
+            time: timeStr,
+            date: dateStr,
+            site: site,
+            safaricom_code: code
+        });
+
+        if (insertError) {
+            if (insertError.code === '23505') {
+                showNotification('Already Used', 'This M-Pesa code has already been used to activate premium.', false);
+            } else {
+                showNotification('Database Error', 'Error saving subscription. Please try again or contact support.', false);
+                console.error(insertError);
+            }
+            return;
+        }
+
+        const columnName = `paui_${site}`;
+        const { error: updateError } = await supabaseClient
+            .from('profiles')
+            .update({ [columnName]: true })
+            .eq('id', user.id);
+
+        if (updateError) {
+            showNotification('Activation Error', `Payment recorded, but failed to unlock features. Contact support with code: <strong>${code}</strong>`, false);
+            console.error(updateError);
+            return;
+        }
+
+        if (typeof pauiLoadAccess === 'function') {
+            await pauiLoadAccess();
+        }
+
+        // Success Notification: Informing them AGAIN about the 30 day duration
+        const unlockedPagesHTML = PAUI_CONFIG.pnb.map(p => `- ${p}`).join('<br>');
+        const successBody = `
+            <p style="color:${TEXT_COLOR};">You have successfully unlocked:</p>
+            <p style="margin-top:10px; font-weight:600; color:${TEXT_COLOR};">${unlockedPagesHTML || 'All Premium Features'}</p>
+            <div style="margin-top:15px; padding:8px; background:${INPUT_BG}; border-radius:8px; font-size:13px; color:#800080; font-weight:600;">
+                ⏱️ Access valid for 30 days
+            </div>
+        `;
+        showNotification('Premium Unlocked!', successBody, true);
+
+        window.pauiCloseDialog('pauiMpesaDialog');
+        
+        const unlockBtn = document.getElementById('pauiUnlockBtn');
+        if (unlockBtn) unlockBtn.style.display = 'none';
+    };
+
+})();
+    (function() {
+    const PAUI_PREMIUM_CHECK_INTERVAL = 500;
+    const PAUI_PREMIUM_MAX_WAIT = 10000;
+
+    const checkAndHidePremiumButton = async () => {
+        try {
+            if (typeof supabaseClient === 'undefined' || typeof PAUI_CONFIG === 'undefined') {
+                return false;
+            }
+
+            const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
+
+            if (authError || !user) {
+                // Not logged in — keep button visible so they can buy
+                return true;
+            }
+
+            const columnName = `paui_${PAUI_CONFIG.ssn}`;
+
+            const { data, error } = await supabaseClient
+                .from('profiles')
+                .select(columnName)
+                .eq('id', user.id)
+                .single();
+
+            if (error) {
+                console.warn('PAUI Premium Check: Could not read profile —', error.message);
+                return true;
+            }
+
+            if (data && data[columnName] === true) {
+                const btn = document.getElementById('pauiUnlockBtn');
+                if (btn) {
+                    btn.style.display = 'none';
+                    console.log('PAUI Premium Check: User already has premium. Button hidden.');
+                }
+                return true; // done
+            }
+
+            // Value is false/null — ensure button is visible
+            const btn = document.getElementById('pauiUnlockBtn');
+            if (btn) btn.style.display = '';
+            return true; // done
+
+        } catch (e) {
+            console.error('PAUI Premium Check: Unexpected error —', e);
+            return false;
+        }
+    };
+
+    const waitForDepsAndRun = () => {
+        let elapsed = 0;
+
+        const timer = setInterval(async () => {
+            elapsed += PAUI_PREMIUM_CHECK_INTERVAL;
+
+            const depsReady = typeof supabaseClient !== 'undefined' && typeof PAUI_CONFIG !== 'undefined';
+            const btnExists = document.getElementById('pauiUnlockBtn') !== null;
+
+            if (depsReady && btnExists) {
+                clearInterval(timer);
+                await checkAndHidePremiumButton();
+            }
+
+            if (elapsed >= PAUI_PREMIUM_MAX_WAIT) {
+                clearInterval(timer);
+                console.warn('PAUI Premium Check: Timed out waiting for dependencies or button element.');
+            }
+        }, PAUI_PREMIUM_CHECK_INTERVAL);
+    };
+
+    // Also re-check on auth state changes (login/logout mid-session)
+    const listenForAuthChanges = () => {
+        if (typeof supabaseClient === 'undefined') return;
+
+        supabaseClient.auth.onAuthStateChange(async (event) => {
+            if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+                // Small delay to let the UI settle
+                setTimeout(async () => {
+                    await checkAndHidePremiumButton();
+                }, 600);
+            }
+        });
+    };
+
+    // Boot
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            waitForDepsAndRun();
+            listenForAuthChanges();
+        });
+    } else {
+        waitForDepsAndRun();
+        listenForAuthChanges();
+    }
+})();
+</script>
+</body>
+</html>
