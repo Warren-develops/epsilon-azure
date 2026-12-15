@@ -1,0 +1,18 @@
+{
+"name": "Epsilon Azure ERP & ERM",
+"short_name": "Epsilon Azure",
+"description": "Everything your business needs. One intelligent workspace.",
+"start_url": "./index.html",
+"display": "standalone",
+"background_color": "#FFFFFF",
+"theme_color": "#2563EB",
+"orientation": "any",
+"icons": [
+{
+"src": "icon.svg",
+"sizes": "any",
+"type": "image/svg+xml",
+"purpose": "any maskable"
+}
+]
+}
